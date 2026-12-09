@@ -1,21 +1,13 @@
 ---
-- name: "Create inventory with target host(s)"
-  hosts: localhost
-  connection: local
-  gather_facts: no
-  tasks:
-    - name: Use inventory Helper to setup ansible inventory
-      ansible.builtin.include_role:
-        name: inventory_helper
-
-- name: Uninstall docker (ssh)
-  hosts: ssh
-  gather_facts: yes
-  become: yes
+# Contract: ansible_service (see docs/development/playbook-migration.md of the SLM)
+#   Inventory groups: ssh, winssh (the resources Docker is removed from)
+- name: Uninstall docker
+  hosts: ssh:winssh
+  gather_facts: true
+  become: true
   tasks:
     - name: "Include docker - uninstall"
       ansible.builtin.include_role:
         name: "docker"
       vars:
         state: absent
-

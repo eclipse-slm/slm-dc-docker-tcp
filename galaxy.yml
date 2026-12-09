@@ -10,7 +10,7 @@ readme: README.md
 authors:
 - Benjamin Goetz - Fraunhofer IPA
 
-description: The collection provides playbooks for installing and uninstalling of docker on a target host (see "setup" role) and deploying and undeploying of container based on docker-compose files (see "use" role). The additional "inventory_helper" role helps to create an inventory in the context of the FabOS Service Lifecycle Management (SLM).
+description: The collection provides playbooks for installing and uninstalling of docker with the Docker API exposed on TCP port 2375 on a target host and deploying and undeploying of containers based on Docker Compose files via that TCP port (see "use" role), as deployment capability of Eclipse SLM.
 
 license:
 - MIT

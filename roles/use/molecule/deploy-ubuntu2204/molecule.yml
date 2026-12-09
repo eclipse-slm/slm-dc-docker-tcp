@@ -1,0 +1,23 @@
+---
+dependency:
+  name: galaxy
+driver:
+  name: default  # molecule >= 6: the former "delegated" driver
+platforms:
+  - name: ubuntu2204
+    template_name: ubuntu-22-04
+    groups: ['ssh']
+provisioner:
+  name: ansible
+  playbooks:
+    create: ../../../setup/molecule/default/create.yml
+    prepare: ../../../setup/molecule/default-install/converge.yml
+    destroy: ../../../setup/molecule/default/destroy.yml
+    converge: ../default-deploy/converge.yml
+    verify: ../default-deploy/verify.yml
+  inventory:
+    group_vars:
+      ssh:
+        expose_docker_tcp_port: true
+verifier:
+  name: ansible

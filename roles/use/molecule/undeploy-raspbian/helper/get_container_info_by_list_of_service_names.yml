@@ -6,7 +6,7 @@
 
 - name: Get infos on container
   community.docker.docker_container_info:
-    name: "{{ service_id }}_{{ item }}_1"
+    name: "{{ service_id }}-{{ item }}-1"
   register: container_info
 
 - name: Add container info to list

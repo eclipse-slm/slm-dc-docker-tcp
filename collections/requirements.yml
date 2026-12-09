@@ -1,0 +1,8 @@
+---
+# Must match execution-environment/requirements.yml, which is baked into the image ghcr.io/eclipse-slm/ansible-ee-docker-tcp.
+# Nothing is installed at job start.
+collections:
+  - name: community.docker
+  - name: ansible.windows
+  - name: ansible.posix
+  - name: community.windows

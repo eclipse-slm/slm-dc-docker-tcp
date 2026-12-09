@@ -1,52 +1,80 @@
 ---
+# Installs the docker CLI with the compose plugin and the Python packages of the community.docker modules on the host
+# that runs deploy.yml / undeploy.yml, for use outside the execution environment of the capability (which already
+# contains them; the SLM installs nothing at job start). Needs root (become) on that host.
 - name: Install on CentOS
-  when: ansible_distribution == 'CentOS'
+  when: ansible_facts['distribution'] == 'CentOS'
   block:
-    - name: Install the yum-utils package
-      ansible.builtin.yum:
-        name: yum-utils
-
     - name: Add stable docker repository
       ansible.builtin.yum_repository:
-        name: docker
-        description: Docker stable repository
-        baseurl: "https://download.docker.com/linux/centos/{{ ansible_distribution_major_version }}/x86_64/stable"
-        gpgcheck: no
+        name: docker-ce-stable
+        description: Docker CE Stable
+        baseurl: "https://download.docker.com/linux/centos/$releasever/$basearch/stable"
+        gpgcheck: true
+        gpgkey: https://download.docker.com/linux/centos/gpg
 
-    - name: Install docker
-      ansible.builtin.yum:
+    - name: Install docker client
+      ansible.builtin.dnf:
         name:
           - docker-ce-cli
-        update_cache: yes
+          - docker-compose-plugin
+          - python3-requests
+          - python3-pyyaml
+        update_cache: true
 
-- name: Install on Ubuntu
-  when: ansible_distribution == 'Ubuntu' or ansible_distribution == 'Debian'
+- name: Install on Ubuntu / Debian
+  when: ansible_facts['distribution'] in ['Ubuntu', 'Debian']
   block:
-    - name: Add Docker’s official GPG key
-      ansible.builtin.apt_key:
-        url: https://download.docker.com/linux/ubuntu/gpg
-        state: present
-      register: apt_key_result
-      until: not apt_key_result.failed
+    # apt-key is deprecated and missing on current releases: the key is stored as keyring file and referenced with
+    # Signed-By by the repository (deb822 sources file)
+    - name: Install packages needed for the Docker repository
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+        update_cache: true
+
+    - name: Create the keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download Docker's official GPG key
+      ansible.builtin.get_url:
+        url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+      register: docker_gpg_key
+      until: docker_gpg_key is not failed
       retries: 20
+      delay: 3
+
+    - name: Get dpkg architecture
+      ansible.builtin.command: dpkg --print-architecture
+      register: docker_dpkg_arch
+      changed_when: false
 
     - name: Set up the stable repository
-      ansible.builtin.apt_repository:
-        repo: "deb [arch=amd64] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
-        state: present
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.sources
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}
+          Suites: {{ ansible_facts['distribution_release'] }}
+          Components: stable
+          Architectures: {{ docker_dpkg_arch.stdout }}
+          Signed-By: /etc/apt/keyrings/docker.asc
 
-    - name: Install docker engine
+    - name: Install docker client
       ansible.builtin.apt:
         pkg:
           - docker-ce-cli
-        update_cache: yes
+          - docker-compose-plugin
+          - python3-requests
+          - python3-yaml
+        update_cache: true
       register: apt_result
-      until: apt_result.rc is not defined
+      until: apt_result is not failed
       retries: 20
       delay: 10
-
-- name: Install 'docker', 'docker-compose' pip package
-  ansible.builtin.pip:
-    name:
-      - docker
-      - docker-compose
