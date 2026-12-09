@@ -17,7 +17,7 @@
 
     - name: Get infos on container
       community.docker.docker_container_info:
-        name: "{{ service_id }}_{{ service_name }}_1"
+        name: "{{ service_id }}-{{ service_name }}-1"
       register: container_info
 
     - assert:

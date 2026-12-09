@@ -4,7 +4,7 @@
     service_name: "{{ docker_compose_file_win.services | first }}"
 
 - name: Get infos on container
-  ansible.windows.win_command: "docker container inspect {{ service_id }}_{{ service_name }}_1"
+  ansible.windows.win_command: "docker container inspect {{ service_id }}-{{ service_name }}-1"
   register: container_info_cmd
 
 - name: Set container facts

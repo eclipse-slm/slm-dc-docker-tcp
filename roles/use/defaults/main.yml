@@ -1,2 +1,5 @@
 ---
 # defaults file for use
+# Docker API of the Docker host: exposed by install.yml (role docker with expose_docker_tcp_port) on port 2375
+docker_tcp_port: 2375
+docker_host: "tcp://{{ ansible_host | default(inventory_hostname) }}:{{ docker_tcp_port }}"

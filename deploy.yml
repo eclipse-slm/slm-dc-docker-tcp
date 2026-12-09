@@ -1,51 +1,63 @@
 ---
-- name: "Create inventory with target host(s)"
+# Contract: ansible_service (see docs/development/playbook-migration.md of the SLM)
+#   docker_compose_file, service_id   extra vars of the caller
+#   slm_secrets.refs.docker_registry_<i>  {address, username, password} of the docker registries of the service offering
+#   Inventory group: tcp (the Docker hosts, ansible_connection local, ansible_host = address of the Docker host)
+# The plays on the group tcp run in the execution environment (local connection) and talk to the Docker API of the host
+# at tcp://<ansible_host>:<docker_tcp_port> (default 2375); nothing is installed on or logged in to the host via SSH.
+- name: "Check required variables"
   hosts: localhost
   connection: local
-  gather_facts: no
+  gather_facts: false
   tasks:
     - name: "Check required variables"
-      assert:
-        that: "{{ item.name }} is defined"
+      ansible.builtin.assert:
+        that: "item.name in query('ansible.builtin.varnames', '^' ~ item.name ~ '$')"
         fail_msg: "Missing variable '{{ item.name }}': {{ item.description }}"
-      with_items:
-        - { name: "docker_compose_file",    description: "Content of Docker Compose file." }
-
-    - name: Use inventory Helper to setup ansible inventory
-      ansible.builtin.include_role:
-        name: inventory_helper
-
-    - include_role:
-        name: "use"
-        tasks_from: helper/get_docker_registry_credentials.yml
-      loop: "{{ docker_registries_vault_paths|default([]) }}"
-      loop_control:
-        loop_var: docker_registry_vault_path
+      loop:
+        - name: "service_id"
+          description: "Id of the service instance that will be deployed."
+        - name: "docker_compose_file"
+          description: "Content of Docker Compose file."
 
 - name: Deploy container on docker host (tcp)
   hosts: tcp
-  gather_facts: yes
-  become: no
+  gather_facts: false
+  become: false
+  vars:
+    docker_host: "tcp://{{ ansible_host | default(inventory_hostname) }}:{{ docker_tcp_port | default(2375) }}"
   tasks:
-    - name: Install docker client
-      ansible.builtin.include_role:
-        name: "setup"
-        tasks_from: install_client.yml
+    - name: "Check the docker CLI with compose plugin (part of the execution environment)"
+      ansible.builtin.command: docker compose version
+      changed_when: false
+      register: docker_compose_version
+      failed_when: false
 
-    - set_fact:
-        docker_registries: "{{ hostvars['localhost']['docker_registries'] | default([]) }}"
+    - name: "Fail without the docker CLI and compose plugin"
+      ansible.builtin.fail:
+        msg: >-
+          'docker compose' is not available on the Ansible controller ({{ docker_compose_version.msg
+          | default(docker_compose_version.stderr) }}). Run the playbook in the execution environment
+          ghcr.io/eclipse-slm/ansible-ee-docker-tcp or install the docker CLI with the compose plugin on the controller
+          (e.g. with roles/setup/tasks/install_client.yml).
+      when: docker_compose_version.rc | default(1) != 0
+
+    - name: "Collect docker registry credentials"
+      ansible.builtin.set_fact:
+        docker_registries: >-
+          {{ (slm_secrets.refs | default({})) | dict2items
+             | selectattr('key', 'match', '^docker_registry')
+             | map(attribute='value') | list }}
+      no_log: true
 
     - name: "Login to required Docker Registries"
       community.docker.docker_login:
-        docker_host: "tcp://{{ inventory_hostname }}:2375"
+        docker_host: "{{ docker_host }}"
         registry: "{{ item.address }}"
         username: "{{ item.username }}"
         password: "{{ item.password }}"
-        reauthorize: yes
-      loop: "{{ docker_registries | default([]) }}"
-#      when:
-#        - docker_registries is defined
-#        - docker_registries | length > 0
+        reauthorize: true
+      loop: "{{ docker_registries }}"
       no_log: true
 
     - name: "Include use - deploy"
@@ -55,9 +67,8 @@
 
     - name: "Logout from required Docker Registries"
       community.docker.docker_login:
-        docker_host: "tcp://{{ inventory_hostname }}:2375"
+        docker_host: "{{ docker_host }}"
         registry: "{{ item.address }}"
         state: absent
-      loop: "{{ docker_registries | default([]) }}"
-#      when: "(docker_registries is defined) and (docker_registries|length > 0)"
+      loop: "{{ docker_registries }}"
       no_log: true
