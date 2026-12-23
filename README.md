@@ -11,7 +11,7 @@ Docker API exposed on TCP port 2375 on a resource and deploys / undeploys servic
 ## Description
 
 * **Install / uninstall** use the role [`docker`](https://github.com/eclipse-slm/slm-ansible-role-docker) (version
-  1.0.11, see `roles/requirements.yml`) with `expose_docker_tcp_port: true`: Docker from the official Docker
+  1.0.12, see `roles/requirements.yml`) with `expose_docker_tcp_port: true`: Docker from the official Docker
   repositories on Ubuntu, Debian, Raspbian and CentOS (dockerd listens on `tcp://0.0.0.0:2375` and the unix socket),
   Docker Desktop on Windows 10. Uninstall removes Docker again.
 * **Deploy / update** run in the execution environment (inventory group `tcp`, local connection) and start the Compose
